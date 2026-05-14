@@ -1,47 +1,59 @@
-CREATE DATABASE Pharmacy_Management;
-USE Pharmacy_Management;
+CREATE DATABASE CNTT6_IT202_SESSION10;
+USE CNTT6_IT202_SESSION10;
 
-CREATE TABLE pharmacy_inventory (
-	inventory_id INT AUTO_INCREMENT PRIMARY KEY,
-    drug_name VARCHAR(255) NOT NULL,
-    batch_date VARCHAR(50) ,
-    expiry_date DATE NOT NULL,
-    quantity INT DEFAULT 0
+CREATE TABLE Pharmacy_Inventory (
+    Inventory_ID INT AUTO_INCREMENT PRIMARY KEY,
+    Drug_Name VARCHAR(255),
+    Batch_Number VARCHAR(50),
+    Expiry_Date DATE,
+    Quantity INT
 );
 
--- Triển khai index và so sánh hiệu năng
+DELIMITER //
+CREATE PROCEDURE SeedPharmacy()
+BEGIN
+    DECLARE i INT DEFAULT 1;
+    WHILE i <= 2000000 DO
+        INSERT INTO Pharmacy_Inventory (Drug_Name, Batch_Number, Expiry_Date, Quantity)
+        VALUES (
+            CONCAT('Drug_', FLOOR(RAND()*1000)),
+            CONCAT('Batch_', i),
+            DATE_ADD(CURDATE(), INTERVAL FLOOR(RAND()*365) DAY),
+            FLOOR(RAND()*500)
+        );
+        SET i = i + 1;
+    END WHILE;
+END //
+DELIMITER ;
 
--- hai index độc lập
-CREATE INDEX idx_dugr_name 
-ON pharmacy_inventory(drug_name);
+CALL SeedPharmacy();
 
-CREATE INDEX idx_expiry_date 
-ON pharmacy_inventory(expiry_date);
--- xóa index cũ để có thể thử nghiệm phương án mới:
-DROP INDEX dx_dugr_name 
-ON pharmacy_inventory;
+CREATE INDEX idx_drugname ON Pharmacy_Inventory(Drug_Name);
+CREATE INDEX idx_expiry ON Pharmacy_Inventory(Expiry_Date);
 
-DROP INDEX idx_expiry_date 
-ON pharmacy_inventory;
+EXPLAIN SELECT * 
+FROM Pharmacy_Inventory 
+WHERE Drug_Name = 'Drug_50' AND Expiry_Date < '2026-12-31';
 
--- 1 Composite Index trên cả 2 cột (Drug_Name, Expiry_Date).
-CREATE INDEX idx_name_expriry 
-ON pharmacy_inventory(drug_name, expiry_date);
+DROP INDEX idx_drugname ON Pharmacy_Inventory;
+DROP INDEX idx_expiry ON Pharmacy_Inventory;
 
--- phân tích kỹ thuật và giải pháp cho LIKE
-EXPLAIN SELECT *
-FROM pharmacy_inventory
-WHERE drug_name = 'Paracetamol' AND expiry_date = '2025-12-31';
+CREATE INDEX idx_drug_expiry ON Pharmacy_Inventory(Drug_Name, Expiry_Date);
 
--- chứng minh index vô hiệu hóa
-EXPLAIN SELECT *
-FROM pharmacy_inventory
-WHERE drug_name LIKE '%Paracetamol%';
+EXPLAIN SELECT * 
+FROM Pharmacy_Inventory 
+WHERE Drug_Name = 'Drug_50' AND Expiry_Date < '2026-12-31';
 
--- CÂU LỆNH DÙNG FULL-TEXT-SEARCH 
-CREATE FULLTEXT INDEX idx_ft_drug_name 
-ON pharmacy_inventory(drug_name); 
+EXPLAIN SELECT * 
+FROM Pharmacy_Inventory 
+WHERE Drug_Name LIKE '%50%';
 
-EXPLAIN SELECT *
-FROM pharmacy_inventory
-WHERE MATCH(drug_name) AGAINST('Panadol');
+CREATE FULLTEXT INDEX ft_drugname ON Pharmacy_Inventory(Drug_Name);
+
+SELECT * 
+FROM Pharmacy_Inventory 
+WHERE MATCH(Drug_Name) AGAINST('Drug_50');
+
+EXPLAIN SELECT * 
+FROM Pharmacy_Inventory 
+WHERE Drug_Name LIKE 'Drug_50%';
